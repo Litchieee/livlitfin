@@ -161,7 +161,7 @@ input:focus, select:focus { border-color:#4F7D61 !important; }
         <div style="font-size:14px;color:var(--muted);line-height:1.45;margin-bottom:10px">{{ rwText }}</div>
         <svg viewBox="0 0 320 120" width="100%" height="110" style="display:block;overflow:visible"><path d="{{ rwArea }}" style="fill:var(--line)"></path><line x1="0" x2="320" y1="{{ rwClaimY }}" y2="{{ rwClaimY }}" style="stroke:var(--muted);stroke-width:1;stroke-dasharray:4 3"></line><path d="{{ rwLine }}" style="fill:none;stroke:var(--sage);stroke-width:2"></path></svg>
         <div style="font-size:12px;color:var(--muted);margin:6px 0 16px">Dashed line: {{ rwClaim }} held for Float and envelopes</div>
-        <div style="font-size:13px;color:var(--muted);margin-bottom:2px">Tap a bill when it leaves Ally. Rent comes from Rent-holding.</div>
+        <div style="font-size:13px;color:var(--muted);margin-bottom:2px">Tap a bill when it leaves Ally. That takes it out of app checking too, so Safe to spend stays true. Tap again to undo. Rent comes from Rent-holding.</div>
         <sc-for list="{{ billRows }}" as="b" hint-placeholder-count="10"><button onClick="{{ b.onClick }}" style="width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:none;border-top:1px solid var(--line);background:none;color:var(--ink);padding:10px 0;min-height:56px;cursor:pointer;text-align:left;font-family:inherit;font-size:16px"><span>{{ b.label }}<span style="display:block;font-size:13px;color:var(--muted)">{{ b.date }}</span></span><span style="display:flex;align-items:center;gap:12px"><span style="font-variant-numeric:tabular-nums;font-weight:600">{{ b.amt }}</span><span style="font-size:13px;font-weight:700;min-width:38px;text-align:right;color:{{ b.col }}">{{ b.status }}</span></span></button></sc-for>
         <div style="margin-top:16px"><div style="display:flex;justify-content:flex-start;margin-bottom:6px"><button onClick="{{ toggleBillEdit }}" style="padding:8px 14px;border:1px solid var(--line2);border-radius:calc(10px*var(--rs));background:{{ billEditBg }};color:{{ billEditFg }};font-family:inherit;font-weight:600;font-size:13px;cursor:pointer">{{ billEditLabel }}</button></div><sc-if value="{{ billsEdit }}" hint-placeholder-val="{{ false }}"><div><sc-for list="{{ billEditRows }}" as="b" hint-placeholder-count="5"><div style="display:flex;gap:6px;padding:8px 0;border-top:1px solid var(--line);align-items:center"><input type="text" value="{{ b.name }}" onInput="{{ b.onName }}" onChange="{{ b.onName }}" style="flex:1.6;min-width:0;border:1px solid var(--line2);border-radius:calc(10px*var(--rs));background:var(--card);font-family:inherit;font-size:15px;color:var(--ink);padding:10px" /><input type="number" inputmode="numeric" value="{{ b.day }}" onInput="{{ b.onDay }}" onChange="{{ b.onDay }}" style="width:46px;text-align:center;border:1px solid var(--line2);border-radius:calc(10px*var(--rs));background:var(--card);font-family:inherit;font-size:15px;color:var(--ink);padding:10px;padding:10px 4px" /><input type="number" inputmode="decimal" value="{{ b.amount }}" onInput="{{ b.onAmount }}" onChange="{{ b.onAmount }}" style="flex:1;min-width:0;border:1px solid var(--line2);border-radius:calc(10px*var(--rs));background:var(--card);font-family:inherit;font-size:15px;color:var(--ink);padding:10px" /><button onClick="{{ b.onDelete }}" style="width:38px;height:42px;border:1px solid var(--line2);border-radius:calc(10px*var(--rs));background:var(--card);font-size:18px;cursor:pointer;color:var(--ink);flex:none">×</button></div><div style="display:flex;gap:8px;padding:0 0 10px;align-items:center"><button onClick="{{ b.onAnnual }}" style="border:1px solid var(--line2);border-radius:calc(12px*var(--rs));background:var(--card);font-family:inherit;font-weight:600;cursor:pointer;color:var(--ink);padding:8px 12px;font-size:13px;font-weight:500;border-radius:calc(10px*var(--rs))">{{ b.annualLabel }}</button><sc-if value="{{ b.annual }}" hint-placeholder-val="{{ false }}"><select value="{{ b.month }}" onChange="{{ b.onMonth }}" style="padding:8px;border:1px solid var(--line2);border-radius:calc(10px*var(--rs));background:var(--card);font-family:inherit;font-size:14px;color:var(--ink)"><option value="0">Jan</option><option value="1">Feb</option><option value="2">Mar</option><option value="3">Apr</option><option value="4">May</option><option value="5">Jun</option><option value="6">Jul</option><option value="7">Aug</option><option value="8">Sep</option><option value="9">Oct</option><option value="10">Nov</option><option value="11">Dec</option></select></sc-if></div></sc-for><button onClick="{{ addBill }}" style="width:100%;margin-top:8px;padding:13px;border:1px dashed var(--line2);border-radius:calc(12px*var(--rs));background:transparent;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer;color:var(--ink)">Add a bill</button><div style="font-size:13px;color:var(--muted);margin-top:8px">Name, day, amount. Set Once a year and the month for annual bills. Float and Emergency Fund targets follow monthly bills only.</div></div></sc-if></div>
       </div></sc-if>
@@ -527,7 +527,7 @@ class Component extends DCLogic {
   static CARD_KEYS = ['discover', 'amex', 'chase', 'citi'];
   static CARD_DUE = { discover: 16, amex: 27 };
   static CARD_PAYFULL = { discover: true };
-  static PERSIST = ['inbox', 'learn', 'fun', 'checking', 'floatReserved', 'envelopeBalances', 'savings', 'cards', 'cardCharges', 'rentHolding', 'rentPaidMonth', 'carRepaymentLeft', 'efStage', 'pending', 'check', 'cfg', 'bills', 'billFlags', 'holds', 'bucketsV2', 'holidayFunded'];
+  static PERSIST = ['inbox', 'learn', 'fun', 'checking', 'floatReserved', 'envelopeBalances', 'savings', 'cards', 'cardCharges', 'rentHolding', 'rentPaidMonth', 'carRepaymentLeft', 'efStage', 'pending', 'check', 'cfg', 'bills', 'billFlags', 'holds', 'bucketsV2', 'holidayFunded', 'billAmts'];
 
   componentDidMount() {
     this._hlOK = true; this.paintHide();
@@ -562,6 +562,7 @@ class Component extends DCLogic {
             p.bills = d.bills.map(b => b.name === 'Renters insurance' ? { ...b, name: 'Renters insurance (annual)', day: 24, annual: true, month: 3 } : /^Hatch/.test(b.name) ? { ...b, annual: true, month: 8 } : b).map(b => (sched[b.name] && !b.next && sched[b.name].from > ymNow && b.amount !== sched[b.name].amount) ? { ...b, next: sched[b.name] } : b);
           }
           if (d.billFlags && typeof d.billFlags === 'object') p.billFlags = d.billFlags;
+          if (d.billAmts && typeof d.billAmts === 'object') p.billAmts = d.billAmts;
           if (Array.isArray(d.owedBack)) p.owedBack = d.owedBack.filter(h => h && typeof h.amount === 'number');
           if (Array.isArray(d.holds)) p.holds = d.holds.filter(h => h && typeof h.amount === 'number');
           if (d.cfg && typeof d.cfg.groceries === 'number') p.cfg = { ...this.state.cfg, ...d.cfg };
@@ -720,25 +721,41 @@ class Component extends DCLogic {
   bm(b) { return { Nuuly: { dayEnd: 5 }, Electric: { variable: true } }[b.name] || {}; }
   billPaid(b, today) {
     const flag = ((this.state.billFlags || {})[this.ymOf(today)] || {})[b.name];
-    return flag === 'paid' || (flag !== 'unpaid' && (this.bm(b).dayEnd || b.day) < today.getDate());
+    return flag === 'paid';
   }
   billsBeforeNextCheck(today) {
     const d = today.getDate(), dim = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
     const end = d <= 15 ? 15 : dim;
     return this.state.bills.filter(b => b.name !== 'Rent' && !this.billPaid(b, today) && b.day <= end && (b.month === undefined ? !b.annual : b.month === today.getMonth()));
   }
-  toggleBill(name) {
+  toggleBill(name, how) {
     const today = new Date(), ym = this.ymOf(today), b = this.state.bills.find(x => x.name === name);
     if (!b) return;
-    const paidNow = this.billPaid(b, today), flags = { ...(this.state.billFlags || {}) };
-    flags[ym] = { ...(flags[ym] || {}), [name]: paidNow ? 'unpaid' : 'paid' };
-    const patch = { billFlags: flags };
-    if (!paidNow && this.bm(b).variable) {
-      const v = window.prompt('What was the actual ' + name + ' bill this month? Leave blank to keep ' + this.fmt(b.amount) + '.', '');
-      const n = parseFloat(v);
-      if (v !== null && !isNaN(n) && n > 0) patch.bills = this.state.bills.map(x => x.name === name ? { ...x, amount: this.r2(n) } : x);
+    const paidNow = this.billPaid(b, today), flags = { ...(this.state.billFlags || {}) }, amts = { ...(this.state.billAmts || {}) };
+    flags[ym] = { ...(flags[ym] || {}) }; amts[ym] = { ...(amts[ym] || {}) };
+    const nm = name.replace(' (annual)', '');
+    if (paidNow) {
+      const back = amts[ym][name] || 0; delete amts[ym][name]; flags[ym][name] = 'unpaid';
+      this.commit({ billFlags: flags, billAmts: amts, checking: this.r2(this.state.checking + back) }, nm + ' marked due again' + (back ? ', ' + this.fmt(back) + ' back in checking' : ''), back, { type: 'bill' });
+      return;
     }
-    this.save(patch);
+    let amt = b.amount;
+    if (this.bm(b).variable) {
+      const v = window.prompt('How much was ' + nm + ' this month? Leave blank for ' + this.fmt(b.amount) + '.', '');
+      if (v === null) return;
+      const n = parseFloat(v); if (!isNaN(n) && n > 0) amt = this.r2(n);
+    }
+    const fromChk = how !== 'other';
+    flags[ym][name] = 'paid'; if (fromChk) amts[ym][name] = amt;
+    this.commit({ billFlags: flags, billAmts: amts, ...(fromChk ? { checking: this.r2(this.state.checking - amt) } : {}) }, 'Paid ' + nm + (fromChk ? ' from checking' : ' another way'), fromChk ? -amt : 0, { type: 'bill' });
+  }
+  payBills(names) {
+    const today = new Date(), ym = this.ymOf(today), flags = { ...(this.state.billFlags || {}) }, amts = { ...(this.state.billAmts || {}) };
+    flags[ym] = { ...(flags[ym] || {}) }; amts[ym] = { ...(amts[ym] || {}) };
+    let total = 0;
+    names.forEach(n => { const b = this.state.bills.find(x => x.name === n); if (!b || this.billPaid(b, today)) return; flags[ym][n] = 'paid'; amts[ym][n] = b.amount; total = this.r2(total + b.amount); });
+    if (!total) return;
+    this.commit({ billFlags: flags, billAmts: amts, checking: this.r2(this.state.checking - total) }, 'Paid ' + names.map(n => n.replace(' (annual)', '')).join(', ') + ' from checking', -total, { type: 'bill' });
   }
   reserveWindow(kind) {
     let sum = 0;
@@ -860,18 +877,31 @@ class Component extends DCLogic {
     if (j.key === 'sweep') { Object.keys(core.savings).forEach(k => { const d = this.r2((core.savings[k] || 0) - (sv[k] || 0)); if (d > 0.004) parts.push(this.fmt(d) + ' to ' + Component.SAV_NAMES[k]); }); const fd = this.r2(core.floatReserved - this.state.floatReserved); if (fd > 0.004) parts.push(this.fmt(fd) + ' to Float'); }
     this.commit({ ...core, check: this.setJobStatus(key, 'done', amt) }, j.key === 'sweep' ? 'Leftover from ' + this.state.check.name + (parts.length ? ': ' + parts.join(', ') : '') : j.label, -amt);
   }
+  reflow(c) {
+    let rem = c.amount;
+    const jobs = c.jobs.map(x => ({ ...x }));
+    jobs.forEach(j => {
+      if (j.key === 'sweep') return;
+      if (j.status === 'done') { rem = this.r2(rem - j.amount); return; }
+      if (j.status === 'skipped' && j.amount > 0.004) return;
+      const a = Math.max(0, this.r2(Math.min(rem, j.want)));
+      j.amount = a; j.short = a < j.want - 0.005; j.status = a > 0.004 || !(j.want > 0) ? 'todo' : 'skipped'; rem = this.r2(rem - a);
+    });
+    return { ...c, jobs };
+  }
   skipJob(key) {
     const c = this.state.check; if (!c) return;
     const j = c.jobs.find(x => x.key === key); if (!j || j.status !== 'todo' || !j.skippable) return;
-    this.commit({ check: this.setJobStatus(key, 'skipped') }, 'Skipped ' + j.label, 0);
+    this.commit({ check: this.reflow(this.setJobStatus(key, 'skipped')) }, 'Skipped ' + j.label, 0);
   }
   restoreJob(key) {
     const c = this.state.check; if (!c) return;
     const j = c.jobs.find(x => x.key === key); if (!j || j.status !== 'skipped' || !(j.amount > 0)) return;
-    this.commit({ check: this.setJobStatus(key, 'todo') }, 'Restored ' + j.label, 0);
+    const c2 = { ...c, jobs: c.jobs.map(x => x.key === key ? { ...x, status: 'todo', amount: 0 } : x) };
+    this.commit({ check: this.reflow(c2) }, 'Restored ' + j.label, 0);
   }
   confirmAll = () => {
-    const c = this.state.check; if (!c) return;
+    const c = this.state.check ? this.reflow(this.state.check) : null; if (!c) return;
     let core = this.core(); const jobs = c.jobs.map(x => ({ ...x }));
     jobs.filter(j => j.key !== 'sweep' && j.status === 'todo').forEach(j => { core = this.applyJob(core, j); j.status = 'done'; });
     const sw = jobs.find(j => j.key === 'sweep');
@@ -1308,7 +1338,7 @@ class Component extends DCLogic {
 
     const pendingRows = s.pending.map(p => ({ label: p.label, amount: this.fmt(p.amount), sub: 'Lands ' + this.dateLabel(new Date(p.lands + 'T00:00:00')), onLand: () => this.landOne(p.id) }));
     const oldM = h => /^Matched \d+ accounts? to bank/.test(h.label);
-    const kindOf = h => { const t = (h.meta && h.meta.type) || ''; if (t === 'spend') return 'spend'; if (t === 'refund' || / arrived$/.test(h.label)) return 'in'; if (/^(Confirmed all|Finished |Leftover from|Skipped |Reserve bills|Fun money|Landed: )|to cap|build-up|^Holiday envelope,|^Family envelope$|^Vacation$|^Car Fund repayment$|^Rent-holding$|^Family Support$|^Pet Fund$|^Misc$|^Home\/Decor$/.test(h.label)) return 'check'; return 'move'; };
+    const kindOf = h => { const t = (h.meta && h.meta.type) || ''; if (t === 'spend' || (t === 'bill' && h.amt < 0)) return 'spend'; if (t === 'refund' || / arrived$/.test(h.label)) return 'in'; if (/^(Confirmed all|Finished |Leftover from|Skipped |Reserve bills|Fun money|Landed: )|to cap|build-up|^Holiday envelope,|^Family envelope$|^Vacation$|^Car Fund repayment$|^Rent-holding$|^Family Support$|^Pet Fund$|^Misc$|^Home\/Decor$/.test(h.label)) return 'check'; return 'move'; };
     const histRow = h => ({ kind: kindOf(h), t: h.t, label: oldM(h) ? 'Matched to bank' : h.label, detail: h.meta && h.meta.detail ? h.meta.detail : oldM(h) ? 'Older entry. The net of all account changes, not an amount of money moved.' : '', amount: h.amt === 0 || oldM(h) ? '' : (h.amt > 0 ? '+' : '-') + this.fmt(Math.abs(h.amt)), color: h.amt < 0 ? P.ink : P.sage, when: new Date(h.t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }), canDelete: !!(h.meta && h.meta.type === 'spend'), onDelete: () => this.deleteEntry(h) });
     const historyItems = s.history.slice(0, 60).map(histRow);
     const af = s.actFilter || 'all', actItems = []; let lastM = '';
@@ -1588,7 +1618,7 @@ class Component extends DCLogic {
     const check = s.check, openSteps = check ? check.jobs.filter(j => j.status === 'todo').length : 0;
     const ranRecently = kind => (s.history || []).some(h => h.label === pcNames[kind] + ' arrived' && (today - new Date(h.t)) < 6 * 86400000 && new Date(h.t) <= new Date(today.getTime() + 86400000));
     const pcNow = this.paychecksFrom(today, 1).filter(p => p.date.toDateString() === today.toDateString() && !ranRecently(p.kind));
-    const dueToday = s.bills.filter(b => b.day === d && b.name !== 'Rent' && !this.billPaid(b, today) && (b.month === undefined ? !b.annual : b.month === today.getMonth()));
+    const dueToday = s.bills.filter(b => (this.bm(b).dayEnd || b.day) <= d && b.name !== 'Rent' && !this.billPaid(b, today) && (b.month === undefined ? !b.annual : b.month === today.getMonth()));
     const sg = it => s.learn[this.mkey(it.label)] || this.guessEnv(it.label);
     const goTab = (tab, extra) => () => { this.setState({ activeTab: tab, ...(extra || {}) }); window.scrollTo(0, 0); };
     // inbox queue
@@ -1598,7 +1628,7 @@ class Component extends DCLogic {
     s.inbox.forEach(i => q.push({ k: 'sort', i }));
     s.pending.forEach(p => q.push({ k: 'pend', p }));
     (s.owedBack || []).forEach(o => q.push({ k: 'owed', o }));
-    dueToday.forEach(b => q.push({ k: 'bill', b }));
+    if (dueToday.length === 1) q.push({ k: 'bill', b: dueToday[0] }); else if (dueToday.length > 1) q.push({ k: 'bills', list: dueToday });
     { const td = new Date(); td.setHours(0, 0, 0, 0);
       Component.CARD_KEYS.forEach(k => { const dd = Component.CARD_DUE[k], bal = this.effCard(this.core(), k); if (!dd || bal <= 0.004) return;
         let due = new Date(td.getFullYear(), td.getMonth(), dd); if (due < td) due = new Date(td.getFullYear(), td.getMonth() + 1, dd);
@@ -1617,11 +1647,12 @@ class Component extends DCLogic {
     else if (cur && cur.k === 'sort') { const i = cur.i, g = sg(i), open = s.openSort === i.id, known = !!s.learn[this.mkey(i.label)]; c = { kick: i.sign > 0 ? 'Money in' : 'Sort a charge', title: i.label, amt: (i.sign > 0 ? '+' : '') + fmt(i.sign * i.amount), sub: i.date + (known ? ' · you sorted ' + i.label + ' to ' + E[g] + ' before' : ' · best guess'), prim: E[g], go: () => this.sortCharge(i.id, g), alts: open ? [...(i.sign > 0 ? [{ label: 'Keep as extra', onClick: () => this.keepExtra(i.id) }] : []), ...EK.filter(k => k !== g).map(k => ({ label: E[k], onClick: () => this.sortCharge(i.id, k) })), { label: 'Not mine', onClick: () => this.dropCharge(i.id) }] : [{ label: 'Other envelope', onClick: () => this.setState({ openSort: i.id }) }, ...later] }; }
     else if (cur && cur.k === 'pend') { const p = cur.p; c = { kick: 'Did it land?', title: p.label, amt: fmt(p.amount), sub: 'Expected ' + this.dateLabel(new Date(p.lands + 'T00:00:00')) + '. Comes off Safe to spend until then.', prim: 'Yes, it landed', go: () => this.landOne(p.id), alts: later }; }
     else if (cur && cur.k === 'owed') { const o = cur.o; c = { kick: 'Did it land?', title: o.label, amt: '+' + fmt(o.amount), sub: 'Goes to ' + (E[o.env] || (o.env === 'float' ? 'Float' : 'Safe to spend')), prim: 'Yes, it landed', go: () => this.owedPaid(o.id), alts: [{ label: o.env === 'float' ? 'Send to ' + (E[o.envWas] || 'its envelope') + ' instead' : 'Send to Float instead', onClick: () => this.owedToFloat(o.id) }, ...later] }; }
-    else if (cur && cur.k === 'bill') { const b = cur.b; c = { kick: 'Due today', title: b.name.replace(' (annual)', ''), amt: fmt(b.amount), sub: 'Mark it paid once it leaves Ally.', prim: 'Mark paid', go: () => this.toggleBill(b.name), alts: later }; }
+    else if (cur && cur.k === 'bill') { const b = cur.b; c = { kick: b.day === d ? 'Bill due today' : 'Bill was due on the ' + b.day + this.suffix(b.day), title: b.name.replace(' (annual)', ''), amt: fmt(b.amount), sub: 'Did it come out of checking? Yes takes it out of app checking too, so Safe to spend stays true. Until then it stays held.', prim: 'Yes, it came out', go: () => this.toggleBill(b.name), alts: [{ label: 'Paid another way', onClick: () => this.toggleBill(b.name, 'other') }, ...later] }; }
+    else if (cur && cur.k === 'bills') { const L = cur.list, tot = L.reduce((a, b) => a + b.amount, 0); c = { kick: 'Bills to confirm', title: L.length + ' bills', amt: fmt(tot), sub: 'Did these come out of checking? Yes takes them out of app checking too. Until then they stay held. Electric and other bills that vary: confirm them one by one in Plan, Bills.', lines: L.map(b => ({ label: b.name.replace(' (annual)', '') + ' · ' + b.day + this.suffix(b.day), amount: fmt(b.amount), opacity: 1 })), prim: 'All came out of checking', go: () => this.payBills(L.map(b => b.name)), alts: [{ label: 'Review in Plan, Bills', onClick: goTab('plan', { planTab: 'bills' }) }, ...later] }; }
     else if (cur && cur.k === 'carddue') { const k = cur.card; c = { kick: cur.days === 0 ? 'Card due today' : 'Card due in ' + cur.days + ' day' + (cur.days === 1 ? '' : 's'), title: Component.CARD_NAMES[k], amt: fmt(cur.bal), sub: (Component.CARD_PAYFULL[k] ? 'Pay the full statement balance by ' + cur.due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' so it costs no interest.' : 'Pay at least the minimum by ' + cur.due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' to avoid a late fee. The cascade pays the rest down.') + ' Leave 2 business days for the payment to post.', prim: 'Log a payment', go: () => this.payCard(k), alts: later }; }
     else if (cur && cur.k === 'over') { const k = cur.env; c = { kick: 'Envelope overspent', title: Component.ENV_NAMES[k] + ' is over', amt: fmt(cur.v), sub: 'The next refill is cut by this much. Do not move money in from another bucket or Safe to spend to cover it.', prim: 'Got it', go: () => this.setState({ overAck: { ...(s.overAck || {}), [k]: true } }), alts: later }; }
     else if (cur) c = { kick: 'Give it a job', title: 'Free money', amt: fmt(safe), sub: 'Not assigned to Float, an envelope or savings. Move it, then make the same move in Ally.', prim: 'Move it', go: () => this.setState({ sheet: 'move', mvTo: 'float', mvAmt: String(Math.floor(safe * 100) / 100) }), alts: later };
-    const qRow = x => x.k === 'check' ? { title: check.name, kick: 'Payday check', amt: fmt(check.amount) } : x.k === 'pay' ? { title: pcNames[pcNow[0].kind], kick: 'Payday', amt: '' } : x.k === 'sort' ? { title: x.i.label, kick: 'Sort · ' + E[sg(x.i)], amt: fmt(x.i.sign * x.i.amount) } : x.k === 'pend' ? { title: x.p.label, kick: 'Did it land?', amt: fmt(x.p.amount) } : x.k === 'owed' ? { title: x.o.label, kick: 'Did it land?', amt: '+' + fmt(x.o.amount) } : x.k === 'bill' ? { title: x.b.name.replace(' (annual)', ''), kick: 'Due today', amt: fmt(x.b.amount) } : x.k === 'carddue' ? { title: Component.CARD_NAMES[x.card], kick: x.days === 0 ? 'Card due today' : 'Card due in ' + x.days + ' day' + (x.days === 1 ? '' : 's'), amt: fmt(x.bal) } : x.k === 'over' ? { title: Component.ENV_NAMES[x.env] + ' is over', kick: 'Envelope overspent', amt: fmt(x.v) } : { title: 'Free money', kick: 'Give it a job', amt: fmt(safe) };
+    const qRow = x => x.k === 'check' ? { title: check.name, kick: 'Payday check', amt: fmt(check.amount) } : x.k === 'pay' ? { title: pcNames[pcNow[0].kind], kick: 'Payday', amt: '' } : x.k === 'sort' ? { title: x.i.label, kick: 'Sort · ' + E[sg(x.i)], amt: fmt(x.i.sign * x.i.amount) } : x.k === 'pend' ? { title: x.p.label, kick: 'Did it land?', amt: fmt(x.p.amount) } : x.k === 'owed' ? { title: x.o.label, kick: 'Did it land?', amt: '+' + fmt(x.o.amount) } : x.k === 'bill' ? { title: x.b.name.replace(' (annual)', ''), kick: 'Did it come out?', amt: fmt(x.b.amount) } : x.k === 'bills' ? { title: x.list.length + ' bills', kick: 'Did they come out?', amt: fmt(x.list.reduce((a, b) => a + b.amount, 0)) } : x.k === 'carddue' ? { title: Component.CARD_NAMES[x.card], kick: x.days === 0 ? 'Card due today' : 'Card due in ' + x.days + ' day' + (x.days === 1 ? '' : 's'), amt: fmt(x.bal) } : x.k === 'over' ? { title: Component.ENV_NAMES[x.env] + ' is over', kick: 'Envelope overspent', amt: fmt(x.v) } : { title: 'Free money', kick: 'Give it a job', amt: fmt(safe) };
     // runway chart for the window
     const evs = s.bills.filter(b => b.name !== 'Rent' && !this.billPaid(b, today) && b.day <= endDay && (b.month === undefined ? !b.annual : b.month === today.getMonth())).map(b => ({ n: b.name, a: b.amount, day: Math.max(b.day, d) })).sort((x, y) => x.day - y.day);
     const claim = this.r2(s.floatReserved + cs.held + cs.holds), span = Math.max(endDay - d, 1);
