@@ -62,6 +62,8 @@ input:focus, select:focus { border-color:#4F7D61 !important; }
     <div style="display:flex;gap:2px;margin-top:6px"><sc-for list="{{ whoTabs }}" as="w" hint-placeholder-count="2"><button onClick="{{ w.onClick }}" style="border:none;border-bottom:2px solid {{ w.line }};background:transparent;color:{{ w.color }};font-family:inherit;font-size:16px;font-weight:{{ w.weight }};padding:0 12px 0 0;margin-right:12px;min-height:44px;cursor:pointer">{{ w.label }}</button></sc-for></div>
   </div>
 
+  <sc-if value="{{ notLive }}" hint-placeholder-val="{{ false }}"><div style="max-width:430px;margin:0 auto;padding:10px 22px;background:var(--clayBg);color:var(--clayFg);font-size:13.5px;line-height:1.4;display:flex;align-items:center;justify-content:space-between;gap:10px"><span>Showing your last saved numbers. Entries are paused until the dot turns green.</span><button onClick="{{ reconnect }}" style="flex:none;padding:7px 12px;border:1px solid var(--clayFg);border-radius:calc(10px*var(--rs));background:transparent;color:var(--clayFg);font-family:inherit;font-weight:600;font-size:13px;cursor:pointer">Reconnect</button></div></sc-if>
+
   <div style="padding:14px 22px 24px">
 
     <sc-if value="{{ isHome }}" hint-placeholder-val="{{ true }}"><div style="display:flex;flex-direction:column;gap:26px">
@@ -511,23 +513,21 @@ class Component extends DCLogic {
     ],
     history: [],
     owedBack: [], assign: null, cpCard: 'discover', cpAmt: '', cpFloat: '', cpEnvs: ['groceries', 'lifeF'], obLabel: '', obAmt: '', obEnv: 'lifeF',
-    undo: null, undoStack: [], recon: {}, holds: [], holdLabel: '', holdAmt: '', breakOpen: false, logIn: false,
+    undo: null, undoStack: [], recon: {}, holds: [], billAmts: {}, holdLabel: '', holdAmt: '', breakOpen: false, logIn: false,
     postKind: '', postAmount: '',
     logMerchant: '', logAmount: '', logEnvelope: 'groceries', logCard: '',
     activeTab: 'home', booksTab: 'ledger', calMonth: 0, calDay: null, logOpen: false, flash: '', ask: null, splash: 'script', rev: 0, dark: (() => { try { const v = localStorage.getItem('lv_theme'); if (v) return v === 'dark'; return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; } })(), hide: (() => { try { return localStorage.getItem('lv_hide') === '1'; } catch (e) { return false; } })(), flyX: 0, flyY: 0, flyS: 1, splashShort: (() => { try { return localStorage.getItem('lv_splash_day') === new Date().toDateString(); } catch (e) { return false; } })(), sync: 'connecting', needSignIn: false, authEmail: '', authPass: '', authError: '', signedIn: false, snapshots: {}, confirmKey: '', billFlags: {}, pulse: '', openSecs: {},
     editBills: false, inbox: [], learn: {}, fun: { me: false, liv: false }, moneyTab: 'overview', planTab: '', who: (() => { try { return localStorage.getItem('lv_who') === 'liv' ? 'liv' : 'me'; } catch (e) { return 'me'; } })(), sheet: null, qrot: 0, openSort: null, afAmt: '', afEnv: 'groceries', paste: '', mvAmt: '', mvTo: '',
   };
 
-  static ENV_NAMES = { groceries: 'Groceries', gas: 'Car', lifeF: 'Life', health: 'Health & Pet', fam: 'Family', holiday: 'Holiday' };
+  static ENV_NAMES = { groceries: 'Groceries', gas: 'Car', lifeF: 'Life', health: 'Health & Pet', fam: 'Family' };
   static ENV_BASE = ['groceries', 'gas', 'lifeF', 'health', 'fam'];
-  static HOLIDAY = { amount: 500, from: new Date(2026, 10, 25), to: new Date(2027, 0, 1) };
-  static holidayOn() { const d = new Date(); return d >= Component.HOLIDAY.from && d < Component.HOLIDAY.to; }
-  static get ENV_KEYS() { return (Component.holidayOn() || Math.abs(Component._holBal || 0) > 0.004) ? [...Component.ENV_BASE, 'holiday'] : Component.ENV_BASE; }
+  static ENV_KEYS = ['groceries', 'gas', 'lifeF', 'health', 'fam'];
   static CARD_NAMES = { discover: 'Discover', amex: 'Liv American card', chase: 'Chase', citi: 'Citi' };
   static CARD_KEYS = ['discover', 'amex', 'chase', 'citi'];
   static CARD_DUE = { discover: 16, amex: 27 };
   static CARD_PAYFULL = { discover: true };
-  static PERSIST = ['inbox', 'learn', 'fun', 'checking', 'floatReserved', 'envelopeBalances', 'savings', 'cards', 'cardCharges', 'rentHolding', 'rentPaidMonth', 'carRepaymentLeft', 'efStage', 'pending', 'check', 'cfg', 'bills', 'billFlags', 'holds', 'bucketsV2', 'holidayFunded', 'billAmts'];
+  static PERSIST = ['inbox', 'learn', 'fun', 'checking', 'floatReserved', 'envelopeBalances', 'savings', 'cards', 'cardCharges', 'rentHolding', 'rentPaidMonth', 'carRepaymentLeft', 'efStage', 'pending', 'check', 'cfg', 'bills', 'billFlags', 'holds', 'bucketsV2', 'billAmts'];
 
   componentDidMount() {
     this._hlOK = true; this.paintHide();
@@ -539,6 +539,7 @@ class Component extends DCLogic {
     const attach = () => {
       if (!window.__hf || this._sub) return;
       this._sub = window.__hf.onSnapshot(window.__hf.ref, (snap) => {
+        this._live = !(snap.metadata && snap.metadata.fromCache);
         const pendingEcho = snap.exists() && snap.metadata && snap.metadata.hasPendingWrites && this._loaded;
         if (pendingEcho) { /* our own unsynced write, keep local state */ }
         else if (snap.exists()) {
@@ -549,7 +550,6 @@ class Component extends DCLogic {
           if (d.efStage === 1 || d.efStage === 2) p.efStage = d.efStage;
           if (d.envelopeBalances && typeof d.envelopeBalances.groceries === 'number') p.envelopeBalances = this.migrateEnv(d.envelopeBalances, false); this._rawEnv = d.bucketsV2 ? null : { ...d.envelopeBalances };
           if (d.bucketsV2) p.bucketsV2 = true;
-          if (typeof d.holidayFunded === 'number') p.holidayFunded = d.holidayFunded;
           if (d.savings && typeof d.savings.ef === 'number') p.savings = { house: 0, wedding: 0, ...d.savings };
           if (d.cards && typeof d.cards.discover === 'number') p.cards = { amex: 0, chase: 0, citi: 0, ...d.cards };
           else if (d.savings && typeof d.savings.discover === 'number') p.cards = { discover: d.savings.discover, amex: 0, chase: 0, citi: 0 };
@@ -574,13 +574,15 @@ class Component extends DCLogic {
           this.setState(p, () => { this._loaded = true; this.migrateV2(); this.housekeeping(); });
         } else { this._rev = 0; this._loaded = true; this.housekeeping(); }
         this.setState({ sync: snap.metadata && snap.metadata.fromCache ? 'cached' : 'live', needSignIn: false });
-      }, (err) => { this._sub = null; if (err && err.code === 'permission-denied') this.setState({ needSignIn: true, sync: 'signin', authError: this.state.signedIn ? 'Signed in, but Firebase blocked the data.' : '' }); else this.setState({ sync: 'offline' }); }, { includeMetadataChanges: true });
+      }, (err) => { this._sub = null; this._live = false; if (err && err.code === 'permission-denied') this.setState({ needSignIn: true, sync: 'signin', authError: this.state.signedIn ? 'Signed in, but Firebase blocked the data.' : '' }); else this.setState({ sync: 'offline' }); }, { includeMetadataChanges: true });
     };
     this._attach = attach;
     const watchAuth = () => { if (this._authW || !window.__hf || !window.__hf.onAuth) return; this._authW = true; window.__hf.onAuth(u => { this.setState({ signedIn: !!u }); if (u && !this._sub) attach(); }); };
     const boot = () => { attach(); watchAuth(); };
     boot();
     window.addEventListener('hf-ready', boot);
+    window.addEventListener('offline', () => { this._live = false; this.setState({ sync: 'offline' }); });
+    window.addEventListener('online', () => { this._live = false; if (this._sub) { this._sub(); this._sub = null; } if (this._attach) this._attach(); });
     this._tick = setInterval(() => this.housekeeping(), 60000);
   }
   componentWillUnmount() { clearInterval(this._blurT); clearInterval(this._tick); clearInterval(this._cnt); (this._st || []).forEach(clearTimeout); if (this._sub) this._sub(); }
@@ -657,40 +659,45 @@ class Component extends DCLogic {
     this._wq = (this._wq || Promise.resolve()).then(async () => {
       const setSync = v => { if (this.state.sync !== v) this.setState({ sync: v }); };
       try {
-        if (!navigator.onLine || !hf.runTransaction || this._rev === undefined) throw { code: 'offline' };
+        // Only ever save with the revision check, and only from a phone that has confirmed the latest numbers.
+        // Saving from old data would overwrite newer numbers, so there is no fallback write.
+        if (!navigator.onLine || !hf.runTransaction || this._rev === undefined || !this._live) throw { code: 'stale' };
+        const clean = JSON.parse(JSON.stringify(patch));
         let nextRev = 0;
         await hf.runTransaction(async tx => {
           const snap = await tx.get(hf.ref), remote = snap.exists() ? (snap.data().rev || 0) : 0;
           if (remote !== this._rev) throw { code: 'conflict' };
           nextRev = remote + 1;
-          tx.set(hf.ref, { ...patch, rev: nextRev }, { merge: true });
+          tx.set(hf.ref, { ...clean, rev: nextRev }, { merge: true });
         });
         this._rev = nextRev; setSync('live');
       } catch (e) {
-        if (e && e.code === 'conflict') {
-          if (this._sub) { this._sub(); this._sub = null; }
-          if (this._attach) this._attach();
-          this.setState({ flash: 'Someone else just changed the numbers. Your last entry was not saved, so please enter it again.' });
-          clearTimeout(this._flashT); this._flashT = setTimeout(() => this.setState({ flash: '' }), 6000);
-          return;
-        }
-        const nr = (this._rev || 0) + 1;
-        try {
-          const p = hf.setDoc(hf.ref, { ...patch, rev: nr }, { merge: true });
-          this._rev = nr;
-          if (!navigator.onLine) { setSync('offline'); p.catch(() => {}); return; }
-          await p; setSync('live');
-        } catch (e2) { console.error('Firebase error:', e2); const denied = e2 && e2.code === 'permission-denied'; this.setState({ sync: denied ? 'signin' : 'offline', needSignIn: denied || this.state.needSignIn }); }
+        const conflict = e && e.code === 'conflict', denied = e && e.code === 'permission-denied';
+        this._live = false;
+        if (this._sub) { this._sub(); this._sub = null; }
+        if (denied) { this.setState({ sync: 'signin', needSignIn: true }); return; }
+        if (this._attach) this._attach();
+        this.setState({ flash: conflict ? 'Someone else just changed the numbers. Your last entry was not saved, so please enter it again.' : 'That entry was not saved because this phone could not confirm it has the latest numbers. Wait for the green Saved dot, then enter it again.' });
+        clearTimeout(this._flashT); this._flashT = setTimeout(() => this.setState({ flash: '' }), 6000);
+        if (!conflict) console.error('Save blocked:', e);
       }
     });
   }
+  canWrite() { return !window.__hf || !!(this._loaded && this._live); }
+  blocked() {
+    this._blockedUntil = Date.now() + 4000;
+    this.setState({ flash: 'Paused. This phone is not showing the latest numbers. Wait for the green Saved dot, then try again.' });
+    clearTimeout(this._flashT); this._flashT = setTimeout(() => this.setState({ flash: '' }), 4000);
+    return false;
+  }
   commit(next, label, amt, meta) {
+    if (!this.canWrite()) return this.blocked();
     const entry = { id: this.uid(), t: new Date().toISOString(), label, amt: this.r2(amt || 0), meta: meta || null };
     const history = [entry, ...this.state.history].slice(0, 150);
     this.setState({ ...next, history, undoStack: [{ core: this.core(), history: this.state.history }, ...this.state.undoStack].slice(0, 12) });
     this.persist({ ...next, history });
   }
-  save(patch) { this.setState(patch); this.persist(patch); }
+  save(patch) { if (!this.canWrite()) return this.blocked(); this.setState(patch); this.persist(patch); }
 
   pendTo(c, type, key) { return c.pending.filter(p => p.destType === type && p.destKey === key).reduce((a, p) => a + p.amount, 0); }
   effCard(c, k) { return Math.max(0, this.r2(c.cards[k] - this.pendTo(c, 'card', k))); }
@@ -718,7 +725,7 @@ class Component extends DCLogic {
   }
 
   ymOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
-  bm(b) { return { Nuuly: { dayEnd: 5 }, Electric: { variable: true } }[b.name] || {}; }
+  bm(b) { return { Nuuly: { dayEnd: 5, variable: true }, Electric: { variable: true } }[b.name] || {}; }
   billPaid(b, today) {
     if (b.name === 'Rent') return this.state.rentPaidMonth === this.ymOf(today);
     const flag = ((this.state.billFlags || {})[this.ymOf(today)] || {})[b.name];
@@ -808,7 +815,6 @@ class Component extends DCLogic {
         if (s.efStage === 2) add({ key: 'ef2', label: 'Emergency Fund stage 2', type: 'transfer', want: g.ef2, dest: 'ef' });
       }
     }
-    if (Component.holidayOn()) { const left = this.r2(Component.HOLIDAY.amount - (s.holidayFunded || 0)); if (left > 0.004) add({ key: 'holiday', label: 'Holiday envelope, December only', type: 'add', want: left, envKey: 'holiday', skippable: true, note: 'One time, gifts only. Closes Jan 1, leftover goes to the cascade' }); }
     const rsvJob = jobs.filter(j => j.key === 'reserve').reduce((a, j) => a + j.amount, 0), now = new Date();
     // Only add back reserve money for bills that Safe to spend already subtracted, so nothing is counted twice or freed twice.
     const inRsv = b => kind === 'liv15' ? b.day >= 16 : (b.day <= 15 && now.getDate() <= 15);
@@ -830,7 +836,7 @@ class Component extends DCLogic {
     else if (j.type === 'carRepay') { this.send(c, j.label, a, 'saving', 'car'); c.carRepaymentLeft = this.r2(c.carRepaymentLeft - a); }
     else if (j.type === 'fun') c.checking = this.r2(c.checking - a);
     else if (j.type === 'refill') { const b0 = c.envelopeBalances[j.envKey]; c.envelopeBalances[j.envKey] = this.r2(b0 < 0 ? a : b0 + a); }
-    else if (j.type === 'add') { c.envelopeBalances[j.envKey] = this.r2((c.envelopeBalances[j.envKey] || 0) + a); if (j.envKey === 'holiday') c.holidayFunded = this.r2((c.holidayFunded || 0) + a); }
+    else if (j.type === 'add') { c.envelopeBalances[j.envKey] = this.r2((c.envelopeBalances[j.envKey] || 0) + a); }
     else if (j.type === 'sweep') this.distribute(c, a);
     return c;
   }
@@ -936,6 +942,7 @@ class Component extends DCLogic {
     clearTimeout(this._pulseT); this._pulseT = setTimeout(() => this.setState({ pulse: '' }), 900);
   };
   deleteEntry(h) {
+    if (!this.canWrite()) return this.blocked();
     const s = this.state, m = h.meta, amount = -h.amt;
     if (!m || m.type !== 'spend') return;
     const next = { envelopeBalances: { ...s.envelopeBalances, [m.env]: this.r2(s.envelopeBalances[m.env] + amount) } };
@@ -951,9 +958,7 @@ class Component extends DCLogic {
     this.commit({ savings: c.savings, cards: c.cards, pending: c.pending }, 'Landed: ' + p.label, p.amount);
   }
   housekeeping() {
-    { const eb = this.state.envelopeBalances || {}, left = eb.holiday || 0;
-      if (this._loaded && !Component.holidayOn() && new Date() >= Component.HOLIDAY.to && Math.abs(left) > 0.004) { this.commit({ envelopeBalances: { ...eb, holiday: 0 } }, 'Holiday envelope closed: ' + (left > 0 ? this.fmt(left) + ' back to Safe to spend' : this.fmt(-left) + ' over, already spent'), 0); return; } }
-    if (!this._loaded) return;
+    if (!this._loaded || !this.canWrite()) return;
     const s = this.state, today = new Date(), t = this.iso(today);
     const c = this.copyCore(this.core()); let changed = false; const notes = [];
     s.pending.filter(p => p.lands <= t).forEach(p => { this.land(c, p); changed = true; notes.push('Landed: ' + p.label); });
@@ -981,6 +986,7 @@ class Component extends DCLogic {
     this.persist({ ...next, history });
   }
   undoLast = () => {
+    if (!this.canWrite()) return this.blocked();
     const st = this.state.undoStack; if (!st.length) return;
     const u = st[0];
     this.setState({ ...u.core, history: u.history, undoStack: st.slice(1) });
@@ -1044,6 +1050,7 @@ class Component extends DCLogic {
   };
   pickRestore = () => { const el = document.getElementById('lv-restore-file'); if (el) { el.value = ''; el.click(); } };
   restoreFile = (e) => {
+    if (!this.canWrite()) { this.blocked(); return; }
     const f = e && e.target && e.target.files && e.target.files[0]; if (!f) return;
     const rd = new FileReader();
     rd.onload = () => {
@@ -1064,7 +1071,7 @@ class Component extends DCLogic {
     rd.readAsText(f);
   };
   migrateEnv(eb, fold) {
-    const e = { groceries: 0, gas: 0, lifeF: 0, health: 0, fam: 0, holiday: 0, ...(eb || {}) };
+    const e = { groceries: 0, gas: 0, lifeF: 0, health: 0, fam: 0, ...(eb || {}) }; delete e.holiday;
     ['grooming', 'misc', 'homeDecor'].forEach(k => { if (fold && typeof e[k] === 'number') e.lifeF = this.r2(e.lifeF + e[k]); delete e[k]; });
     if (e.extra === null || e.extra === undefined) delete e.extra;
     return e;
@@ -1245,7 +1252,6 @@ class Component extends DCLogic {
 
   // ---------- render ----------
   renderVals0() {
-    Component._holBal = ((this.state.envelopeBalances || {}).holiday) || 0;
     const P = this.pal(this.state.dark);
     const s = this.state, today = new Date(), d = today.getDate(), dim = new Date(today.getFullYear(), today.getMonth() + 1, 0).getDate();
     const { checking, floatReserved, envelopeBalances: eb, savings, cards, carRepaymentLeft, bills, activeTab, check, cfg } = s;
@@ -1290,7 +1296,7 @@ class Component extends DCLogic {
     const mk = (name, key) => {
       const bal = eb[key], cap = caps[key], neg = bal < 0;
       const base = { name, balance: this.fmt(bal), balanceColor: neg ? P.clay : P.ink };
-      if (!cap) return { ...base, capPercent: 0, capColor: P.clay, barOpacity: 0, capDisplay: key === 'fam' ? `${this.fmt(cfg.family)} per Litch check, for Remitly` : key === 'holiday' ? `${this.fmt(Component.HOLIDAY.amount)} for gifts, closes Jan 1` : 'No cap' };
+      if (!cap) return { ...base, capPercent: 0, capColor: P.clay, barOpacity: 0, capDisplay: key === 'fam' ? `${this.fmt(cfg.family)} per Litch check, for Remitly` : 'No cap' };
       if (key === 'health') return { ...base, capPercent: Math.max(0, Math.min(100, bal / cap * 100)), capColor: neg ? P.clay : P.sage, barOpacity: 1, capDisplay: neg ? `${this.fmt(-bal)} over, next month's ${this.fmt(cfg.health)} covers it first` : `${this.fmt(bal)} saved, builds to ${this.fmt(cap)}` };
       return { ...base, capPercent: Math.max(0, Math.min(100, bal / cap * 100)), capColor: neg ? P.clay : P.sage, barOpacity: 1, capDisplay: neg ? `${this.fmt(-bal)} over the ${this.fmt(cap)} cap` : `${this.fmt(bal)} left of ${this.fmt(cap)}` };
     };
@@ -1421,7 +1427,7 @@ class Component extends DCLogic {
     const heroZeroNote = dueList.length ? `${this.fmt(billsDue)} in bills left through ${nextEnd}, all covered. Next: ${nb.name.replace(/ \(annual\)/, '')} on the ${nb.day}${['th','st','nd','rd'][(nb.day % 100 > 10 && nb.day % 100 < 14) ? 0 : (nb.day % 10 < 4 ? nb.day % 10 : 0)]}.` : `No bills left through ${nextEnd}. Everything is covered.`;
     const heroZ = Math.abs(safeToMove) < 0.5, heroNumber = this.fmt(rv >= 1 || safeToMove <= 0 ? safeToMove : safeToMove * ease(Math.min(1, rv / 0.65))), heroColor = safeToMove < 0 ? P.clay : P.ink;
     const heroSub = safeToMove < 0 ? `Short by ${this.fmt(-safeToMove)}. The next check closes this first.` : `${this.fmt(checking)} in checking, ${this.fmt(claimsTotal)} already spoken for`;
-    const ringCap = k => caps[k] || (k === 'fam' ? 2 * cfg.family : k === 'holiday' ? Component.HOLIDAY.amount : 0) || 1;
+    const ringCap = k => caps[k] || (k === 'fam' ? 2 * cfg.family : 0) || 1;
     const rings = Component.ENV_KEYS.map(k => { const bal = eb[k], p = Math.max(0, Math.min(100, bal / ringCap(k) * 100)); return { name: Component.ENV_NAMES[k], short: fmt0(bal), dash: (shape(p) / 100 * 226.19).toFixed(2), dashOpacity: shape(p) > 0.5 ? 1 : 0, scale: s.pulse === k ? 1.1 : 1, color: bal < 0 ? P.clay : (p < 20 ? '#D8A657' : P.sage), balColor: bal < 0 ? P.clay : P.ink, onClick: () => this.setState({ logOpen: true, logIn: false, logEnvelope: k }) }; });
     const topTabs = [['pool', 'Pool'], ['month', 'Month'], ['flow', 'Flow'], ['books', 'Books']].map(([k, l]) => ({ label: l, color: activeTab === k ? P.ink : P.faint, line: activeTab === k ? P.sage : 'transparent', onClick: () => { this.setState({ activeTab: k }); window.scrollTo(0, 0); } }));
     const booksTabs = [['ledger', 'Ledger'], ['accounts', 'Accounts'], ['insights', 'Insights']].map(([k, l]) => ({ label: l, bg: s.booksTab === k ? P.card : 'transparent', weight: s.booksTab === k ? '600' : '500', onClick: () => this.setState({ booksTab: k }) }));
@@ -1512,6 +1518,7 @@ class Component extends DCLogic {
       logTitle: s.logIn ? 'Money in' : 'Spent', spendMode: !s.logIn, setSpend: setMode(false), setIn: setMode(true), spBg: spB.bg, spFg: spB.color, inBg: inB.bg, inFg: inB.color, undoFlash: this.undoFlash,
       splashOn: s.splash !== 'done', skipSplash: this.skipSplash, splashBg: s.splash === 'out' ? 0 : 1, flyX: s.flyX, flyY: s.flyY, flyS: s.flyS,
       arcAnim: `lvArc ${(s.splashShort ? 0.6 : 1.7).toFixed(2)}s cubic-bezier(.3,.05,.2,1.12) ${(s.splashShort ? 0.07 : 0.2).toFixed(2)}s both`, wordAnim: `lvRise ${(s.splashShort ? 0.3 : 0.7).toFixed(2)}s ease ${(s.splashShort ? 0.45 : 1.5).toFixed(2)}s both`, subAnim: `lvRise ${(s.splashShort ? 0.3 : 0.7).toFixed(2)}s ease ${(s.splashShort ? 0.65 : 1.95).toFixed(2)}s both`,
+      notLive: !!window.__hf && s.sync !== 'live' && !s.needSignIn, reconnect: () => { this._live = false; if (this._sub) { this._sub(); this._sub = null; } if (this._attach) this._attach(); },
       syncLabel: { live: 'Saved', cached: 'Syncing', offline: 'Offline', signin: 'Sign in', connecting: 'Connecting' }[s.sync] || '', syncColor: s.sync === 'live' ? P.sage : (s.sync === 'connecting' ? P.gray : P.clay),
       needSignIn: s.needSignIn, authEmail: s.authEmail, authPass: s.authPass, authError: s.authError, setAuthEmail: e => this.setState({ authEmail: e.target.value }), setAuthPass: e => this.setState({ authPass: e.target.value }), doSignIn: this.doSignIn, doSignOut: this.doSignOut, signedIn: s.signedIn, exportBackup: this.exportBackup, pickRestore: this.pickRestore, restoreFile: this.restoreFile,
       snapRows: Object.keys(s.snapshots || {}).sort().reverse().map(k => { const sn = s.snapshots[k]; return { label: new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), sub: 'Checking ' + this.fmt(sn.core.checking), btn: s.confirmKey === k ? 'Tap again to restore' : 'Restore', btnBg: s.confirmKey === k ? P.clay : P.card, btnFg: s.confirmKey === k ? P.onSage : P.ink, onRestore: () => this.restoreSnap(k) }; }),
@@ -1540,8 +1547,9 @@ class Component extends DCLogic {
 
   // ---------- v2 additions ----------
   mkey(l) { return (l || '').toLowerCase().replace(/[^a-z ]/g, '').trim().split(' ')[0]; }
-  say(m) { this.setState({ flash: m }); clearTimeout(this._flashT); this._flashT = setTimeout(() => this.setState({ flash: '' }), 3400); }
+  say(m) { if (Date.now() < (this._blockedUntil || 0)) return; this.setState({ flash: m }); clearTimeout(this._flashT); this._flashT = setTimeout(() => this.setState({ flash: '' }), 3400); }
   seedFromLive = async () => {
+    if (!this.canWrite()) return this.blocked();
     const hf = window.__hf; if (!hf || !hf.getDoc || !hf.liveRef || this._seeding) return; this._seeding = true;
     try {
       const snap = await hf.getDoc(hf.liveRef);
@@ -1574,6 +1582,7 @@ class Component extends DCLogic {
   };
   dropCharge = (id) => { this.save({ inbox: this.state.inbox.filter(x => x.id !== id), openSort: null }); };
   doPaste = () => {
+    if (!this.canWrite()) return this.blocked();
     const s = this.state, E = Component.ENV_NAMES; let inbox = [...s.inbox], skipped = 0, direct = 0, queued = 0;
     const used = {}, cutoff = Date.now() - 14 * 864e5, eb = { ...s.envelopeBalances }, newHist = []; let chk = s.checking;
     const MAP = [['groceries', 'groceries'], ['gas', 'gas'], ['car', 'gas'], ['grooming', 'lifeF'], ['life fund', 'lifeF'], ['life', 'lifeF'], ['misc', 'lifeF'], ['home/decor', 'lifeF'], ['home decor', 'lifeF'], ['decor', 'lifeF'], ['home', 'lifeF'], ['health', 'health'], ['medical', 'health'], ['pet', 'health'], ['family', 'fam'], ['remitly', 'fam'], ['extra', 'extra']];
@@ -1630,7 +1639,7 @@ class Component extends DCLogic {
     s.inbox.forEach(i => q.push({ k: 'sort', i }));
     s.pending.forEach(p => q.push({ k: 'pend', p }));
     (s.owedBack || []).forEach(o => q.push({ k: 'owed', o }));
-    if (dueToday.length === 1) q.push({ k: 'bill', b: dueToday[0] }); else if (dueToday.length > 1) q.push({ k: 'bills', list: dueToday });
+    { const vv = dueToday.filter(b => this.bm(b).variable), fx = dueToday.filter(b => !this.bm(b).variable); vv.forEach(b => q.push({ k: 'bill', b })); if (fx.length === 1) q.push({ k: 'bill', b: fx[0] }); else if (fx.length > 1) q.push({ k: 'bills', list: fx }); }
     { const td = new Date(); td.setHours(0, 0, 0, 0);
       Component.CARD_KEYS.forEach(k => { const dd = Component.CARD_DUE[k], bal = this.effCard(this.core(), k); if (!dd || bal <= 0.004) return;
         let due = new Date(td.getFullYear(), td.getMonth(), dd); if (due < td) due = new Date(td.getFullYear(), td.getMonth() + 1, dd);
@@ -1650,7 +1659,7 @@ class Component extends DCLogic {
     else if (cur && cur.k === 'pend') { const p = cur.p; c = { kick: 'Did it land?', title: p.label, amt: fmt(p.amount), sub: 'Expected ' + this.dateLabel(new Date(p.lands + 'T00:00:00')) + '. Comes off Safe to spend until then.', prim: 'Yes, it landed', go: () => this.landOne(p.id), alts: later }; }
     else if (cur && cur.k === 'owed') { const o = cur.o; c = { kick: 'Did it land?', title: o.label, amt: '+' + fmt(o.amount), sub: 'Goes to ' + (E[o.env] || (o.env === 'float' ? 'Float' : 'Safe to spend')), prim: 'Yes, it landed', go: () => this.owedPaid(o.id), alts: [{ label: o.env === 'float' ? 'Send to ' + (E[o.envWas] || 'its envelope') + ' instead' : 'Send to Float instead', onClick: () => this.owedToFloat(o.id) }, ...later] }; }
     else if (cur && cur.k === 'bill') { const b = cur.b; c = { kick: b.day === d ? 'Bill due today' : 'Bill was due on the ' + b.day + this.suffix(b.day), title: b.name.replace(' (annual)', ''), amt: fmt(b.amount), sub: 'Did it come out of checking? Yes takes it out of app checking too, so Safe to spend stays true. Until then it stays held.', prim: 'Yes, it came out', go: () => this.toggleBill(b.name), alts: [{ label: 'Paid another way', onClick: () => this.toggleBill(b.name, 'other') }, ...later] }; }
-    else if (cur && cur.k === 'bills') { const L = cur.list, tot = L.reduce((a, b) => a + b.amount, 0); c = { kick: 'Bills to confirm', title: L.length + ' bills', amt: fmt(tot), sub: 'Did these come out of checking? Yes takes them out of app checking too. Until then they stay held. Electric and other bills that vary: confirm them one by one in Plan, Bills.', lines: L.map(b => ({ label: b.name.replace(' (annual)', '') + ' · ' + b.day + this.suffix(b.day), amount: fmt(b.amount), opacity: 1 })), prim: 'All came out of checking', go: () => this.payBills(L.map(b => b.name)), alts: [{ label: 'Review in Plan, Bills', onClick: goTab('plan', { planTab: 'bills' }) }, ...later] }; }
+    else if (cur && cur.k === 'bills') { const L = cur.list, tot = L.reduce((a, b) => a + b.amount, 0); c = { kick: 'Bills to confirm', title: L.length + ' bills', amt: fmt(tot), sub: 'Did these come out of checking? Yes takes them out of app checking too. Until then they stay held.', lines: L.map(b => ({ label: b.name.replace(' (annual)', '') + ' · ' + b.day + this.suffix(b.day), amount: fmt(b.amount), opacity: 1 })), prim: 'All came out of checking', go: () => this.payBills(L.map(b => b.name)), alts: [{ label: 'Review in Plan, Bills', onClick: goTab('plan', { planTab: 'bills' }) }, ...later] }; }
     else if (cur && cur.k === 'carddue') { const k = cur.card; c = { kick: cur.days === 0 ? 'Card due today' : 'Card due in ' + cur.days + ' day' + (cur.days === 1 ? '' : 's'), title: Component.CARD_NAMES[k], amt: fmt(cur.bal), sub: (Component.CARD_PAYFULL[k] ? 'Pay the full statement balance by ' + cur.due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' so it costs no interest.' : 'Pay at least the minimum by ' + cur.due.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' to avoid a late fee. The cascade pays the rest down.') + ' Leave 2 business days for the payment to post.', prim: 'Log a payment', go: () => this.payCard(k), alts: later }; }
     else if (cur && cur.k === 'over') { const k = cur.env; c = { kick: 'Envelope overspent', title: Component.ENV_NAMES[k] + ' is over', amt: fmt(cur.v), sub: 'The next refill is cut by this much. Do not move money in from another bucket or Safe to spend to cover it.', prim: 'Got it', go: () => this.setState({ overAck: { ...(s.overAck || {}), [k]: true } }), alts: later }; }
     else if (cur) c = { kick: 'Give it a job', title: 'Free money', amt: fmt(safe), sub: 'Not assigned to Float, an envelope or savings. Move it, then make the same move in Ally.', prim: 'Move it', go: () => this.setState({ sheet: 'move', mvTo: 'float', mvAmt: String(Math.floor(safe * 100) / 100) }), alts: later };
@@ -1689,7 +1698,7 @@ class Component extends DCLogic {
       hasInbox: q.length > 0, allDone: q.length === 0, inboxTitle: q.length + (q.length === 1 ? ' thing to settle' : ' things to settle'),
       inKick: c ? c.kick : '', inTitle: c ? c.title : '', inAmt: c ? c.amt : '', inSub: c ? c.sub : '', inPrimary: c ? c.prim : '', inGo: c ? c.go : () => {}, inAlts: c ? c.alts : [], inHasLines: !!(c && c.lines), inLines: c && c.lines ? c.lines : [], inNextHas: q.length > 1, inNext: q.slice(1, 4).map(qRow),
       doneSub: safe >= 0 ? 'Nothing needs you. Bills are covered through ' + nextEnd + '.' : 'Nothing to sort. The next check closes the shortfall.',
-      pills: ['lifeF', 'groceries', 'gas', 'health', 'fam', 'holiday'].filter(k => EK.includes(k)).map(k => { const b = s.envelopeBalances[k], ng = b < -0.004; return { name: E[k], bal: fmt0(b), dot: dotOf(k), color: ng ? P.clay : P.ink, border: ng ? P.clay : P.line, onClick: () => this.setState({ logOpen: true, logIn: false, logEnvelope: k }) }; }),
+      pills: ['lifeF', 'groceries', 'gas', 'health', 'fam'].filter(k => EK.includes(k)).map(k => { const b = s.envelopeBalances[k], ng = b < -0.004; return { name: E[k], bal: fmt0(b), dot: dotOf(k), color: ng ? P.clay : P.ink, border: ng ? P.clay : P.line, onClick: () => this.setState({ logOpen: true, logIn: false, logEnvelope: k }) }; }),
       recentRows: v.historyItems.filter(x => x.kind === 'spend' || x.kind === 'in').slice(0, 4), noRecent: !v.historyItems.some(x => x.kind === 'spend' || x.kind === 'in'),
       moneyOv: tabN === 'money' && s.moneyTab !== 'accounts' && s.moneyTab !== 'settings', showAccounts: tabN === 'money' && (s.moneyTab === 'accounts' || s.moneyTab === 'settings'), showAcctOnly: s.moneyTab === 'accounts', showSettingsOnly: s.moneyTab === 'settings', moneyTabs: [sub(s.moneyTab !== 'accounts' && s.moneyTab !== 'settings', 'Overview', () => this.setState({ moneyTab: 'overview' })), sub(s.moneyTab === 'accounts', 'Accounts', () => this.setState({ moneyTab: 'accounts' }))],
       canMove: safe > 0.004, openMove: () => this.setState({ sheet: 'move', mvTo: 'float', mvAmt: String(Math.floor(Math.max(safe, 0) * 100) / 100) }),
