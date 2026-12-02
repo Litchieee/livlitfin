@@ -720,6 +720,7 @@ class Component extends DCLogic {
   ymOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
   bm(b) { return { Nuuly: { dayEnd: 5 }, Electric: { variable: true } }[b.name] || {}; }
   billPaid(b, today) {
+    if (b.name === 'Rent') return this.state.rentPaidMonth === this.ymOf(today);
     const flag = ((this.state.billFlags || {})[this.ymOf(today)] || {})[b.name];
     return flag === 'paid';
   }
@@ -729,6 +730,7 @@ class Component extends DCLogic {
     return this.state.bills.filter(b => b.name !== 'Rent' && !this.billPaid(b, today) && b.day <= end && (b.month === undefined ? !b.annual : b.month === today.getMonth()));
   }
   toggleBill(name, how) {
+    if (name === 'Rent') { this.say('Rent is paid from Rent-holding on the 1st, so there is nothing to tap.'); return; }
     const today = new Date(), ym = this.ymOf(today), b = this.state.bills.find(x => x.name === name);
     if (!b) return;
     const paidNow = this.billPaid(b, today), flags = { ...(this.state.billFlags || {}) }, amts = { ...(this.state.billAmts || {}) };
