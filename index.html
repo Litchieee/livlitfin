@@ -796,7 +796,10 @@ class Component extends DCLogic {
     const caps = this.caps();
     const refill = (key, label) => {
       const bal = s.envelopeBalances[key];
-      add({ key: 'refill-' + key, label, type: 'refill', want: Math.max(0, this.r2(bal < 0 ? caps[key] + bal : caps[key] - bal)), envKey: key, note: bal < 0 ? `Overspent by ${this.fmt(-bal)}, funded at cap minus overage` : '' });
+      // One-time Life amount: Life holds exactly this much after this check, then the setting clears itself.
+      const once = key === 'lifeF' && typeof g.lifeNext === 'number' && g.lifeNext >= 0;
+      const want = once ? (bal < 0 ? g.lifeNext : Math.max(0, g.lifeNext - bal)) : Math.max(0, this.r2(bal < 0 ? caps[key] + bal : caps[key] - bal));
+      add({ key: 'refill-' + key, label, type: 'refill', want: this.r2(want), envKey: key, note: once ? `Set to ${this.fmt(g.lifeNext)} for this check only` : (bal < 0 ? `Overspent by ${this.fmt(-bal)}, funded at cap minus overage` : '') });
     };
     if (kind === 'litch1' || kind === 'litch2') {
       add({ key: 'rent', label: 'Rent-holding', type: 'rent', want: g.rent, note: 'Moves to savings, pays rent on the 1st' });
@@ -835,7 +838,7 @@ class Component extends DCLogic {
     else if (j.type === 'transfer') this.send(c, j.label, a, 'saving', j.dest);
     else if (j.type === 'carRepay') { this.send(c, j.label, a, 'saving', 'car'); c.carRepaymentLeft = this.r2(c.carRepaymentLeft - a); }
     else if (j.type === 'fun') c.checking = this.r2(c.checking - a);
-    else if (j.type === 'refill') { const b0 = c.envelopeBalances[j.envKey]; c.envelopeBalances[j.envKey] = this.r2(b0 < 0 ? a : b0 + a); }
+    else if (j.type === 'refill') { const b0 = c.envelopeBalances[j.envKey]; c.envelopeBalances[j.envKey] = this.r2(b0 < 0 ? a : b0 + a); if (j.envKey === 'lifeF' && typeof c.cfg.lifeNext === 'number') c.cfg = { ...c.cfg, lifeNext: null }; }
     else if (j.type === 'add') { c.envelopeBalances[j.envKey] = this.r2((c.envelopeBalances[j.envKey] || 0) + a); }
     else if (j.type === 'sweep') this.distribute(c, a);
     return c;
@@ -1033,7 +1036,7 @@ class Component extends DCLogic {
   removeHold(id) { this.save({ holds: (this.state.holds || []).filter(h => h.id !== id) }); }
   addBill = () => this.save({ bills: [...this.state.bills, { name: 'New bill', day: 1, amount: 0 }] });
   delBill(i) { this.save({ bills: this.state.bills.filter((b, j) => j !== i) }); }
-  setCfg(key, value) { this.save({ cfg: { ...this.state.cfg, [key]: parseFloat(value) || 0 } }); }
+  setCfg(key, value) { const n = parseFloat(value); this.save({ cfg: { ...this.state.cfg, [key]: key === 'lifeNext' ? (isNaN(n) || n < 0 ? null : n) : (n || 0) } }); }
 
   doSignIn = () => {
     const s = this.state;
@@ -1341,7 +1344,7 @@ class Component extends DCLogic {
     ];
     const billsThisMonth = [...bills].map(b => { const paid = this.billPaid(b, today); return { name: b.name, day: b.day, daySuffix: this.suffix(b.day) + (this.bm(b).dayEnd ? '–' + this.bm(b).dayEnd + this.suffix(this.bm(b).dayEnd) : ''), amount: (this.bm(b).variable ? '~' : '') + this.fmt(b.amount), opacity: paid ? 0.5 : 1, status: paid ? 'Paid' : 'Due', note: this.bm(b).variable && !b.next ? 'Varies with usage, enter the real amount when paid' : this.bm(b).dayEnd && !b.next ? 'Posts any day, ' + b.day + this.suffix(b.day) + ' to ' + this.bm(b).dayEnd + this.suffix(this.bm(b).dayEnd) : b.next ? `${this.fmt(b.next.amount)} from ${new Date(b.next.from + '-01T12:00:00').toLocaleDateString('en-US', { month: 'short' })}` : '', pillBg: paid ? P.mint : P.clayBg, pillFg: paid ? P.mintFg : P.clayFg, onToggle: () => this.toggleBill(b.name) }; }).sort((a, b) => a.day - b.day);
     const billEditRows = bills.map((b, i) => ({ annual: !!b.annual, annualLabel: b.annual ? 'Once a year' : 'Every month', month: typeof b.month === 'number' ? b.month : 0, onAnnual: () => this.setBillAnnual(i), onMonth: e => this.setBillMonth(i, e.target.value), name: b.name, day: b.day, amount: b.amount, onName: e => this.setBill(i, 'name', e.target.value), onDay: e => this.setBill(i, 'day', e.target.value), onAmount: e => this.setBill(i, 'amount', e.target.value), onDelete: () => this.delBill(i) }));
-    const cfgDefs = [['groceries', 'Groceries cap', 'Funded at month end'], ['gas', 'Car cap', 'Funded on the 15th'], ['lifeF', 'Life cap per Liv check', 'Refilled on the 15th and at month end'], ['health', 'Health & Pet per month', 'Added at month end'], ['healthMax', 'Health & Pet build-up ceiling', 'Stops adding once it holds this much'], ['fun', 'Fun money per Liv check', 'Both people combined'], ['rent', 'Rent-holding per Litch check', 'Checks #1 and #2'], ['family', 'Family envelope per check', 'Litch #1 and #2, stays in checking'], ['vacation', 'Vacation per month', 'Liv month end'], ['carRepay', 'Car repayment per month', 'Until repaid'], ['ef2', 'EF stage 2 per month', 'After stage 1 is full'], ['floatCap', 'Float kept in checking', 'Cap. Everything above goes to the Emergency Fund. 0 means no cap'], ['floatTarget', 'Monthly bills base', 'Sets the Emergency Fund goal. 0 follows your bills'], ['carTarget', 'Car Fund target', ''], ['houseTarget', 'House target', ''], ['weddingTarget', 'Wedding cash target', '']];
+    const cfgDefs = [['groceries', 'Groceries cap', 'Funded at month end'], ['gas', 'Car cap', 'Funded on the 15th'], ['lifeF', 'Life cap per Liv check', 'Refilled on the 15th and at month end'], ['lifeNext', 'Life for the next Liv check only', 'Used once, then clears. Leave empty for the normal cap'], ['health', 'Health & Pet per month', 'Added at month end'], ['healthMax', 'Health & Pet build-up ceiling', 'Stops adding once it holds this much'], ['fun', 'Fun money per Liv check', 'Both people combined'], ['rent', 'Rent-holding per Litch check', 'Checks #1 and #2'], ['family', 'Family envelope per check', 'Litch #1 and #2, stays in checking'], ['vacation', 'Vacation per month', 'Liv month end'], ['carRepay', 'Car repayment per month', 'Until repaid'], ['ef2', 'EF stage 2 per month', 'After stage 1 is full'], ['floatCap', 'Float kept in checking', 'Cap. Everything above goes to the Emergency Fund. 0 means no cap'], ['floatTarget', 'Monthly bills base', 'Sets the Emergency Fund goal. 0 follows your bills'], ['carTarget', 'Car Fund target', ''], ['houseTarget', 'House target', ''], ['weddingTarget', 'Wedding cash target', '']];
     const cfgRows = cfgDefs.map(([k, l, sub]) => ({ label: l, sub, value: cfg[k], onInput: e => this.setCfg(k, e.target.value) }));
 
     const pendingRows = s.pending.map(p => ({ label: p.label, amount: this.fmt(p.amount), sub: 'Lands ' + this.dateLabel(new Date(p.lands + 'T00:00:00')), onLand: () => this.landOne(p.id) }));
