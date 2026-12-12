@@ -482,7 +482,7 @@ class Component extends DCLogic {
   state = {
     checking: 1338.11,
     floatReserved: 633.63,
-    envelopeBalances: { groceries: 0, gas: 0, lifeF: 0, health: 0, fam: 0 },
+    envelopeBalances: { groceries: 0, gas: 0, lifeF: 0, care: 0, gifts: 0, health: 0, fam: 0 },
     savings: { ef: 2303.32, car: 2121.71, vacation: 223.57, house: 0, wedding: 0 },
     cards: { discover: 299.00, amex: 0, chase: 0, citi: 0 },
     cardCharges: 0,
@@ -492,7 +492,7 @@ class Component extends DCLogic {
     efStage: 1,
     pending: [],
     check: null,
-    cfg: { groceries: 650, gas: 150, lifeF: 600, health: 150, healthMax: 1000, fun: 800, vacation: 125, family: 150, rent: 1455.5, carRepay: 150, ef2: 300, carTarget: 25000, houseTarget: 35000, weddingTarget: 20000 },
+    cfg: { groceries: 650, gas: 150, lifeF: 600, care: 125, gifts: 75, efFirst: 250, health: 150, healthMax: 1000, fun: 800, vacation: 125, family: 150, rent: 1455.5, carRepay: 150, ef2: 300, carTarget: 25000, houseTarget: 35000, weddingTarget: 20000 },
     bills: [
       { name: 'Rent', day: 1, amount: 2950.00 },
       { name: 'Nuuly', day: 1, amount: 106.09 },
@@ -520,9 +520,9 @@ class Component extends DCLogic {
     editBills: false, inbox: [], learn: {}, fun: { me: false, liv: false }, moneyTab: 'overview', planTab: '', who: (() => { try { return localStorage.getItem('lv_who') === 'liv' ? 'liv' : 'me'; } catch (e) { return 'me'; } })(), sheet: null, qrot: 0, openSort: null, afAmt: '', afEnv: 'groceries', paste: '', mvAmt: '', mvTo: '',
   };
 
-  static ENV_NAMES = { groceries: 'Groceries', gas: 'Car', lifeF: 'Life', health: 'Health & Pet', fam: 'Family' };
+  static ENV_NAMES = { groceries: 'Groceries', gas: 'Car', lifeF: 'Date night', care: 'Liv care', gifts: 'Gifts & events', health: 'Health & Pet', fam: 'Family' };
   static ENV_BASE = ['groceries', 'gas', 'lifeF', 'health', 'fam'];
-  static ENV_KEYS = ['groceries', 'gas', 'lifeF', 'health', 'fam'];
+  static ENV_KEYS = ['groceries', 'gas', 'lifeF', 'care', 'gifts', 'health', 'fam'];
   static CARD_NAMES = { discover: 'Discover', amex: 'Liv American card', chase: 'Chase', citi: 'Citi' };
   static CARD_KEYS = ['discover', 'amex', 'chase', 'citi'];
   static CARD_DUE = { discover: 16, amex: 27 };
@@ -811,9 +811,12 @@ class Component extends DCLogic {
     if (kind === 'liv15' || kind === 'livEnd') {
       add({ key: 'fun', label: 'Fun money, both people', type: 'fun', want: g.fun, note: 'To individual accounts, untracked after' });
       add({ key: 'reserve', label: kind === 'liv15' ? 'Reserve bills, 16th to month end' : 'Reserve bills, 1st to 15th', type: 'info', want: this.reserveWindow(kind), note: 'Stays in checking, held for bills' });
-      if (kind === 'liv15') { refill('gas', 'Car to cap'); refill('lifeF', 'Life to cap, 15th to month end'); }
+      add({ key: 'efFirst', label: 'Emergency Fund, paid first', type: 'transfer', want: g.efFirst || 0, dest: 'ef', note: 'Savings come out before the envelopes' });
+      add({ key: 'care', label: 'Liv care', type: 'add', want: g.care || 0, envKey: 'care', note: 'Nails and hair, builds up between visits' });
+      add({ key: 'gifts', label: 'Gifts & events', type: 'add', want: g.gifts || 0, envKey: 'gifts', note: 'Birthdays, showers, special dinners' });
+      if (kind === 'liv15') { refill('gas', 'Car to cap'); refill('lifeF', 'Date night to cap, 15th to month end'); }
       else {
-        refill('groceries', 'Groceries to cap'); refill('lifeF', 'Life to cap, 1st to 15th');
+        refill('groceries', 'Groceries to cap'); refill('lifeF', 'Date night to cap, 1st to 15th');
         { const hb = s.envelopeBalances.health || 0, hmax = g.healthMax || 1000; add({ key: 'health', label: 'Health & Pet build-up', type: 'add', want: Math.max(0, this.r2(Math.min(g.health, hmax - hb))), envKey: 'health', skippable: true, note: 'Adds up to ' + this.fmt(g.health) + ' a month until it holds ' + this.fmt(hmax) }); }
         if (this.decorActive()) add({ key: 'decor', label: 'Home/Decor', type: 'add', want: g.decor, envKey: 'homeDecor', note: 'Ends after Nov 2026' });
         add({ key: 'vacation', label: 'Vacation', type: 'transfer', want: g.vacation, dest: 'vacation', skippable: true });
@@ -1077,7 +1080,7 @@ class Component extends DCLogic {
     rd.readAsText(f);
   };
   migrateEnv(eb, fold) {
-    const e = { groceries: 0, gas: 0, lifeF: 0, health: 0, fam: 0, ...(eb || {}) }; delete e.holiday;
+    const e = { groceries: 0, gas: 0, lifeF: 0, care: 0, gifts: 0, health: 0, fam: 0, ...(eb || {}) }; delete e.holiday;
     ['grooming', 'misc', 'homeDecor'].forEach(k => { if (fold && typeof e[k] === 'number') e.lifeF = this.r2(e.lifeF + e[k]); delete e[k]; });
     if (e.extra === null || e.extra === undefined) delete e.extra;
     return e;
@@ -1347,7 +1350,7 @@ class Component extends DCLogic {
     ];
     const billsThisMonth = [...bills].map(b => { const paid = this.billPaid(b, today); return { name: b.name, day: b.day, daySuffix: this.suffix(b.day) + (this.bm(b).dayEnd ? '–' + this.bm(b).dayEnd + this.suffix(this.bm(b).dayEnd) : ''), amount: (this.bm(b).variable ? '~' : '') + this.fmt(b.amount), opacity: paid ? 0.5 : 1, status: paid ? 'Paid' : 'Due', note: this.bm(b).variable && !b.next ? 'Varies with usage, enter the real amount when paid' : this.bm(b).dayEnd && !b.next ? 'Posts any day, ' + b.day + this.suffix(b.day) + ' to ' + this.bm(b).dayEnd + this.suffix(this.bm(b).dayEnd) : b.next ? `${this.fmt(b.next.amount)} from ${new Date(b.next.from + '-01T12:00:00').toLocaleDateString('en-US', { month: 'short' })}` : '', pillBg: paid ? P.mint : P.clayBg, pillFg: paid ? P.mintFg : P.clayFg, onToggle: () => this.toggleBill(b.name) }; }).sort((a, b) => a.day - b.day);
     const billEditRows = bills.map((b, i) => ({ annual: !!b.annual, annualLabel: b.annual ? 'Once a year' : 'Every month', month: typeof b.month === 'number' ? b.month : 0, onAnnual: () => this.setBillAnnual(i), onMonth: e => this.setBillMonth(i, e.target.value), name: b.name, day: b.day, amount: b.amount, onName: e => this.setBill(i, 'name', e.target.value), onDay: e => this.setBill(i, 'day', e.target.value), onAmount: e => this.setBill(i, 'amount', e.target.value), onDelete: () => this.delBill(i) }));
-    const cfgDefs = [['groceries', 'Groceries cap', 'Funded at month end'], ['gas', 'Car cap', 'Funded on the 15th'], ['lifeF', 'Life cap per Liv check', 'Refilled on the 15th and at month end'], ['lifeNext', 'Life for the next Liv check only', 'Used once, then clears. Leave empty for the normal cap'], ['health', 'Health & Pet per month', 'Added at month end'], ['healthMax', 'Health & Pet build-up ceiling', 'Stops adding once it holds this much'], ['fun', 'Fun money per Liv check', 'Both people combined'], ['rent', 'Rent-holding per Litch check', 'Checks #1 and #2'], ['family', 'Family envelope per check', 'Litch #1 and #2, stays in checking'], ['vacation', 'Vacation per month', 'Liv month end'], ['carRepay', 'Car repayment per month', 'Until repaid'], ['ef2', 'EF stage 2 per month', 'After stage 1 is full'], ['floatCap', 'Float kept in checking', 'Cap. Everything above goes to the Emergency Fund. 0 means no cap'], ['floatTarget', 'Monthly bills base', 'Sets the Emergency Fund goal. 0 follows your bills'], ['carTarget', 'Car Fund target', ''], ['houseTarget', 'House target', ''], ['weddingTarget', 'Wedding cash target', '']];
+    const cfgDefs = [['groceries', 'Groceries cap', 'Funded at month end'], ['gas', 'Car cap', 'Funded on the 15th'], ['lifeF', 'Date night cap per Liv check', 'Refilled on the 15th and at month end'], ['efFirst', 'Emergency Fund per Liv check', 'Paid first, before the envelopes'], ['care', 'Liv care per Liv check', 'Nails and hair, adds up'], ['gifts', 'Gifts & events per Liv check', 'Adds up between events'], ['lifeNext', 'Date night for the next Liv check only', 'Used once, then clears. Leave empty for the normal cap'], ['health', 'Health & Pet per month', 'Added at month end'], ['healthMax', 'Health & Pet build-up ceiling', 'Stops adding once it holds this much'], ['fun', 'Fun money per Liv check', 'Both people combined'], ['rent', 'Rent-holding per Litch check', 'Checks #1 and #2'], ['family', 'Family envelope per check', 'Litch #1 and #2, stays in checking'], ['vacation', 'Vacation per month', 'Liv month end'], ['carRepay', 'Car repayment per month', 'Until repaid'], ['ef2', 'EF stage 2 per month', 'After stage 1 is full'], ['floatCap', 'Float kept in checking', 'Cap. Everything above goes to the Emergency Fund. 0 means no cap'], ['floatTarget', 'Monthly bills base', 'Sets the Emergency Fund goal. 0 follows your bills'], ['carTarget', 'Car Fund target', ''], ['houseTarget', 'House target', ''], ['weddingTarget', 'Wedding cash target', '']];
     const cfgRows = cfgDefs.map(([k, l, sub]) => ({ label: l, sub, value: cfg[k], onInput: e => this.setCfg(k, e.target.value) }));
 
     const pendingRows = s.pending.map(p => ({ label: p.label, amount: this.fmt(p.amount), sub: 'Lands ' + this.dateLabel(new Date(p.lands + 'T00:00:00')), onLand: () => this.landOne(p.id) }));
@@ -1433,7 +1436,7 @@ class Component extends DCLogic {
     const heroZeroNote = dueList.length ? `${this.fmt(billsDue)} in bills left through ${nextEnd}, all covered. Next: ${nb.name.replace(/ \(annual\)/, '')} on the ${nb.day}${['th','st','nd','rd'][(nb.day % 100 > 10 && nb.day % 100 < 14) ? 0 : (nb.day % 10 < 4 ? nb.day % 10 : 0)]}.` : `No bills left through ${nextEnd}. Everything is covered.`;
     const heroZ = Math.abs(safeToMove) < 0.5, heroNumber = this.fmt(rv >= 1 || safeToMove <= 0 ? safeToMove : safeToMove * ease(Math.min(1, rv / 0.65))), heroColor = safeToMove < 0 ? P.clay : P.ink;
     const heroSub = safeToMove < 0 ? `Short by ${this.fmt(-safeToMove)}. The next check closes this first.` : `${this.fmt(checking)} in checking, ${this.fmt(claimsTotal)} already spoken for`;
-    const ringCap = k => caps[k] || (k === 'fam' ? 2 * cfg.family : 0) || 1;
+    const ringCap = k => caps[k] || (k === 'fam' ? 2 * cfg.family : k === 'care' ? 2 * (cfg.care || 0) : k === 'gifts' ? 4 * (cfg.gifts || 0) : 0) || 1;
     const rings = Component.ENV_KEYS.map(k => { const bal = eb[k], p = Math.max(0, Math.min(100, bal / ringCap(k) * 100)); return { name: Component.ENV_NAMES[k], short: fmt0(bal), dash: (shape(p) / 100 * 226.19).toFixed(2), dashOpacity: shape(p) > 0.5 ? 1 : 0, scale: s.pulse === k ? 1.1 : 1, color: bal < 0 ? P.clay : (p < 20 ? '#D8A657' : P.sage), balColor: bal < 0 ? P.clay : P.ink, onClick: () => this.setState({ logOpen: true, logIn: false, logEnvelope: k }) }; });
     const topTabs = [['pool', 'Pool'], ['month', 'Month'], ['flow', 'Flow'], ['books', 'Books']].map(([k, l]) => ({ label: l, color: activeTab === k ? P.ink : P.faint, line: activeTab === k ? P.sage : 'transparent', onClick: () => { this.setState({ activeTab: k }); window.scrollTo(0, 0); } }));
     const booksTabs = [['ledger', 'Ledger'], ['accounts', 'Accounts'], ['insights', 'Insights']].map(([k, l]) => ({ label: l, bg: s.booksTab === k ? P.card : 'transparent', weight: s.booksTab === k ? '600' : '500', onClick: () => this.setState({ booksTab: k }) }));
