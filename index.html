@@ -540,6 +540,7 @@ class Component extends DCLogic {
       if (!window.__hf || this._sub) return;
       this._sub = window.__hf.onSnapshot(window.__hf.ref, (snap) => {
         this._live = !(snap.metadata && snap.metadata.fromCache);
+        if (this._live) this._hkWait = 0;
         const pendingEcho = snap.exists() && snap.metadata && snap.metadata.hasPendingWrites && this._loaded;
         if (pendingEcho) { /* our own unsynced write, keep local state */ }
         else if (snap.exists()) {
@@ -654,7 +655,7 @@ class Component extends DCLogic {
     return o;
   }
   copyCore(c) { return { ...c, envelopeBalances: { ...c.envelopeBalances }, savings: { ...c.savings }, cards: { ...c.cards }, pending: [...c.pending] }; }
-  persist(patch) {
+  persist(patch, quiet) {
     const hf = window.__hf; if (!hf) return;
     const baseRev = this._rev; // the revision these numbers were computed from
     this._wq = (this._wq || Promise.resolve()).then(async () => {
@@ -675,6 +676,7 @@ class Component extends DCLogic {
       } catch (e) {
         const conflict = e && e.code === 'conflict', denied = e && e.code === 'permission-denied';
         this._live = false;
+        if (quiet && !denied) { this._hkWait = Date.now() + 5 * 60000; if (!conflict) console.warn('Background save skipped:', e); return; }
         if (this._sub) { this._sub(); this._sub = null; }
         if (denied) { this.setState({ sync: 'signin', needSignIn: true }); return; }
         if (this._attach) this._attach();
@@ -962,7 +964,7 @@ class Component extends DCLogic {
     this.commit({ savings: c.savings, cards: c.cards, pending: c.pending }, 'Landed: ' + p.label, p.amount);
   }
   housekeeping() {
-    if (!this._loaded || !this.canWrite()) return;
+    if (!this._loaded || !this.canWrite() || Date.now() < (this._hkWait || 0)) return;
     const s = this.state, today = new Date(), t = this.iso(today);
     const c = this.copyCore(this.core()); let changed = false; const notes = [];
     s.pending.filter(p => p.lands <= t).forEach(p => { this.land(c, p); changed = true; notes.push('Landed: ' + p.label); });
@@ -975,19 +977,19 @@ class Component extends DCLogic {
     if (!snaps[t]) {
       snaps[t] = { t: new Date().toISOString(), core: JSON.parse(JSON.stringify(this.core())) };
       Object.keys(snaps).sort().slice(0, -7).forEach(k => delete snaps[k]);
-      this.setState({ snapshots: snaps }); this.persist({ snapshots: snaps });
+      this.setState({ snapshots: snaps }); this.persist({ snapshots: snaps }, true);
     }
     const ymNow = this.ymOf(today);
     if (s.bills.some(b => b.next && b.next.from <= ymNow)) {
       const bills = s.bills.map(b => (b.next && b.next.from <= ymNow) ? (() => { const nb = { ...b, amount: b.next.amount }; delete nb.next; return nb; })() : b);
-      this.setState({ bills }); this.persist({ bills });
+      this.setState({ bills }); this.persist({ bills }, true);
     }
     if (!changed) return;
     const next = { savings: c.savings, cards: c.cards, pending: c.pending, rentHolding: c.rentHolding, checking: c.checking, rentPaidMonth: c.rentPaidMonth };
     const entries = notes.map(n => ({ id: this.uid(), t: new Date().toISOString(), label: n, amt: 0, meta: null }));
     const history = [...entries, ...s.history].slice(0, 150);
     this.setState({ ...next, history });
-    this.persist({ ...next, history });
+    this.persist({ ...next, history }, true);
   }
   undoLast = () => {
     if (!this.canWrite()) return this.blocked();
@@ -1522,7 +1524,7 @@ class Component extends DCLogic {
       logTitle: s.logIn ? 'Money in' : 'Spent', spendMode: !s.logIn, setSpend: setMode(false), setIn: setMode(true), spBg: spB.bg, spFg: spB.color, inBg: inB.bg, inFg: inB.color, undoFlash: this.undoFlash,
       splashOn: s.splash !== 'done', skipSplash: this.skipSplash, splashBg: s.splash === 'out' ? 0 : 1, flyX: s.flyX, flyY: s.flyY, flyS: s.flyS,
       arcAnim: `lvArc ${(s.splashShort ? 0.6 : 1.7).toFixed(2)}s cubic-bezier(.3,.05,.2,1.12) ${(s.splashShort ? 0.07 : 0.2).toFixed(2)}s both`, wordAnim: `lvRise ${(s.splashShort ? 0.3 : 0.7).toFixed(2)}s ease ${(s.splashShort ? 0.45 : 1.5).toFixed(2)}s both`, subAnim: `lvRise ${(s.splashShort ? 0.3 : 0.7).toFixed(2)}s ease ${(s.splashShort ? 0.65 : 1.95).toFixed(2)}s both`,
-      notLive: !!window.__hf && s.sync !== 'live' && !s.needSignIn, diagText: 'Online: ' + (navigator.onLine ? 'yes' : 'no') + ' · Signed in: ' + (s.signedIn ? 'yes' : 'no') + ' · Last error: ' + (s.lastErr || 'none') + ' · Status: ' + s.sync, reconnect: () => { this._live = false; if (window.__hf && window.__hf.cycleNet) window.__hf.cycleNet(); if (this._sub) { this._sub(); this._sub = null; } if (this._attach) this._attach(); },
+      notLive: false, diagText: 'Online: ' + (navigator.onLine ? 'yes' : 'no') + ' · Signed in: ' + (s.signedIn ? 'yes' : 'no') + ' · Last error: ' + (s.lastErr || 'none') + ' · Status: ' + s.sync, reconnect: () => { this._live = false; if (window.__hf && window.__hf.cycleNet) window.__hf.cycleNet(); if (this._sub) { this._sub(); this._sub = null; } if (this._attach) this._attach(); },
       syncLabel: { live: 'Saved', cached: 'Syncing', offline: 'Offline', signin: 'Sign in', connecting: 'Connecting' }[s.sync] || '', syncColor: s.sync === 'live' ? P.sage : (s.sync === 'connecting' ? P.gray : P.clay),
       needSignIn: s.needSignIn, authEmail: s.authEmail, authPass: s.authPass, authError: s.authError, setAuthEmail: e => this.setState({ authEmail: e.target.value }), setAuthPass: e => this.setState({ authPass: e.target.value }), doSignIn: this.doSignIn, doSignOut: this.doSignOut, signedIn: s.signedIn, exportBackup: this.exportBackup, pickRestore: this.pickRestore, restoreFile: this.restoreFile,
       snapRows: Object.keys(s.snapshots || {}).sort().reverse().map(k => { const sn = s.snapshots[k]; return { label: new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), sub: 'Checking ' + this.fmt(sn.core.checking), btn: s.confirmKey === k ? 'Tap again to restore' : 'Restore', btnBg: s.confirmKey === k ? P.clay : P.card, btnFg: s.confirmKey === k ? P.onSage : P.ink, onRestore: () => this.restoreSnap(k) }; }),
