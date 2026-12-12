@@ -573,11 +573,11 @@ class Component extends DCLogic {
           if (d.fun && typeof d.fun === 'object') p.fun = { me: !!d.fun.me, liv: !!d.fun.liv };
           this.setState(p, () => { this._loaded = true; this.migrateV2(); this.housekeeping(); });
         } else { this._rev = 0; this._loaded = true; this.housekeeping(); }
-        this.setState({ sync: snap.metadata && snap.metadata.fromCache ? 'cached' : 'live', needSignIn: false });
+        this.setState({ sync: snap.metadata && snap.metadata.fromCache ? 'cached' : 'live', needSignIn: !!this._noUser });
       }, (err) => { this._sub = null; this._live = false; this.setState({ lastErr: (err && (err.code || err.message)) || 'unknown' }); if (err && err.code === 'permission-denied') this.setState({ needSignIn: true, sync: 'signin', authError: this.state.signedIn ? 'Signed in, but Firebase blocked the data.' : '' }); else this.setState({ sync: 'offline' }); }, { includeMetadataChanges: true });
     };
     this._attach = attach;
-    const watchAuth = () => { if (this._authW || !window.__hf || !window.__hf.onAuth) return; this._authW = true; window.__hf.onAuth(u => { this.setState({ signedIn: !!u }); if (u && !this._sub) attach(); }); };
+    const watchAuth = () => { if (this._authW || !window.__hf || !window.__hf.onAuth) return; this._authW = true; window.__hf.onAuth(u => { this._noUser = !u; this.setState(u ? { signedIn: true } : { signedIn: false, needSignIn: true, sync: 'signin' }); if (u && !this._sub) attach(); }); };
     const boot = () => { attach(); watchAuth(); };
     boot();
     window.addEventListener('hf-ready', boot);
