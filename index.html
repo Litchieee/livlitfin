@@ -811,7 +811,8 @@ class Component extends DCLogic {
     if (kind === 'liv15' || kind === 'livEnd') {
       add({ key: 'fun', label: 'Fun money, both people', type: 'fun', want: g.fun, note: 'To individual accounts, untracked after' });
       add({ key: 'reserve', label: kind === 'liv15' ? 'Reserve bills, 16th to month end' : 'Reserve bills, 1st to 15th', type: 'info', want: this.reserveWindow(kind), note: 'Stays in checking, held for bills' });
-      add({ key: 'efFirst', label: 'Emergency Fund, paid first', type: 'transfer', want: g.efFirst || 0, dest: 'ef', note: 'Savings come out before the envelopes' });
+      // While a card carries a balance, skip this step so the money reaches the cascade, which pays the cards first.
+      if (this.cardsOwed(s) <= 0.004) add({ key: 'efFirst', label: 'Emergency Fund, paid first', type: 'transfer', want: g.efFirst || 0, dest: 'ef', note: 'Savings come out before the envelopes' });
       add({ key: 'care', label: 'Liv care', type: 'add', want: g.care || 0, envKey: 'care', note: 'Nails and hair, builds up between visits' });
       add({ key: 'gifts', label: 'Gifts & events', type: 'add', want: g.gifts || 0, envKey: 'gifts', note: 'Birthdays, showers, special dinners' });
       if (kind === 'liv15') { refill('gas', 'Car to cap'); refill('lifeF', 'Date night to cap, 15th to month end'); }
